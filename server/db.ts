@@ -3,18 +3,22 @@ import pg from 'pg';
 
 const { Pool } = pg;
 
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    'DATABASE_URL is not set. Make sure .env exists in the project root and contains DATABASE_URL=postgres://...',
-  );
+let poolInstance: pg.Pool | null = null;
+
+export function getPool(): pg.Pool {
+  if (!poolInstance) {
+    const url = process.env.DATABASE_URL;
+    if (!url) {
+      throw new Error('DATABASE_URL is not set');
+    }
+    poolInstance = new Pool({
+      connectionString: url,
+      max: 1,               // important for serverless
+      idleTimeoutMillis: 10_000,
+    });
+    poolInstance.on('error', (err) => {
+      console.error('Unexpected PG pool error', err);
+    });
+  }
+  return poolInstance;
 }
-
-export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 10,
-  idleTimeoutMillis: 30_000,
-});
-
-pool.on('error', (err) => {
-  console.error('Unexpected PG pool error', err);
-});

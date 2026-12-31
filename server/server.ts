@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { z } from 'zod';
-import { pool } from './db';
+import { getPool } from './db.js';
 import {
   AuthedRequest,
   clearAuthCookie,
@@ -13,7 +13,7 @@ import {
   setAuthCookie,
   signToken,
   verifyPassword,
-} from './auth';
+} from './auth.js';
 
 const FONTS = ['serif', 'hand', 'sans', 'mono'] as const;
 const SIZES = ['small', 'medium', 'large'] as const;
@@ -161,6 +161,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       throw new Error('APP_BASE_URL must use HTTP or HTTPS.');
     }
 
+    const pool = getPool();
     const { rows } = await pool.query(
       'SELECT email FROM users WHERE lower(email) = lower($1)',
       [parsed.data.email],
@@ -213,7 +214,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
   }
 
   const tokenHash = createHash('sha256').update(parsed.data.token).digest('hex');
-  const client = await pool.connect();
+  const client = await getPool().connect();
   let transactionStarted = false;
   try {
     const candidate = await client.query(
@@ -282,6 +283,7 @@ app.post('/api/auth/signup', async (req, res) => {
   const { name, email, password } = parsed.data;
 
   try {
+    const pool = getPool();
     const exists = await pool.query('SELECT 1 FROM users WHERE email = $1', [email]);
     if (exists.rowCount) {
       res.status(409).json({ error: 'An account with that email already exists' });
@@ -314,6 +316,7 @@ app.post('/api/auth/login', async (req, res) => {
   const { email, password } = parsed.data;
 
   try {
+    const pool = getPool();
     const { rows } = await pool.query(
       'SELECT id, name, email, password, created_at::date::text AS "registrationDate" FROM users WHERE email = $1',
       [email],
@@ -345,7 +348,7 @@ app.post('/api/auth/logout', (_req, res) => {
 });
 
 app.get('/api/auth/me', requireAuth, async (req: AuthedRequest, res) => {
-  const { rows } = await pool.query(
+  const { rows } = await getPool().query(
     'SELECT id, name, email, created_at::date::text AS "registrationDate" FROM users WHERE id = $1',
     [req.user!.id],
   );
@@ -359,7 +362,7 @@ app.get('/api/auth/me', requireAuth, async (req: AuthedRequest, res) => {
 /* ---------- entries (protected) ---------- */
 
 app.get('/api/entries', requireAuth, async (req: AuthedRequest, res) => {
-  const { rows } = await pool.query(
+  const { rows } = await getPool().query(
     `SELECT date::text AS date
      FROM entries
      WHERE user_id = $1
@@ -371,7 +374,7 @@ app.get('/api/entries', requireAuth, async (req: AuthedRequest, res) => {
 });
 
 app.get('/api/entries/:date', requireAuth, async (req: AuthedRequest, res) => {
-  const { rows } = await pool.query(
+  const { rows } = await getPool().query(
     `SELECT id, date::text AS date, content,
             font_family AS "fontFamily", font_size AS "fontSize",
             created_at AS "createdAt"
@@ -395,6 +398,7 @@ app.post('/api/entries', requireAuth, async (req: AuthedRequest, res) => {
     return;
   }
   const { date, content, fontFamily, fontSize } = parsed.data;
+  const pool = getPool();
   const { rows: accountRows } = await pool.query(
     'SELECT created_at::date::text AS date FROM users WHERE id = $1',
     [req.user!.id],
@@ -424,11 +428,10 @@ app.post('/api/entries', requireAuth, async (req: AuthedRequest, res) => {
   res.json(rows[0]);
 });
 
-/* ---------- start ---------- */
+/* ---------- Vercel table init + start ---------- */
 
-const PORT = Number(process.env.PORT) || 3001;
-
-async function startServer() {
+async function initDb() {
+  const pool = getPool();
   await pool.query(`
     CREATE TABLE IF NOT EXISTS password_reset_tokens (
       token_hash char(64) PRIMARY KEY,
@@ -439,16 +442,24 @@ async function startServer() {
   await pool.query(
     'CREATE INDEX IF NOT EXISTS password_reset_tokens_email_idx ON password_reset_tokens (lower(email))',
   );
-  app.listen(PORT, '127.0.0.1', () => {
-    console.log(`API on http://localhost:${PORT}`);
-  });
 }
 
-if (process.env.VERCEL !== '1') {
-  void startServer().catch((error) => {
-    console.error('Could not initialize the API database', error);
-    process.exitCode = 1;
+if (process.env.VERCEL === '1') {
+  void initDb().catch((error) => {
+    console.error('Could not initialize Vercel database tables', error);
   });
+} else {
+  const PORT = Number(process.env.PORT) || 3001;
+  void initDb()
+    .then(() => {
+      app.listen(PORT, '127.0.0.1', () => {
+        console.log(`API on http://localhost:${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error('Could not initialize the API database', error);
+      process.exitCode = 1;
+    });
 }
 
 export default app;
