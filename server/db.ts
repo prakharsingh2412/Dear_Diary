@@ -13,7 +13,7 @@ export function getPool(): pg.Pool {
     }
     poolInstance = new Pool({
       connectionString: url,
-      max: 1,               // important for serverless
+      max: 1,
       idleTimeoutMillis: 10_000,
     });
     poolInstance.on('error', (err) => {

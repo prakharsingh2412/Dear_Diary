@@ -72,14 +72,18 @@ interface ContactMailer {
   };
 }
 
-const require = createRequire(import.meta.url);
 const contactAttempts = new Map<string, { count: number; resetAt: number }>();
 
 function createGmailTransporter() {
   const user = process.env.GMAIL_SMTP_USER;
   const password = process.env.GMAIL_APP_PASSWORD;
   if (!user || !password) return null;
-  const nodemailer = require('nodemailer') as ContactMailer;
+
+  const req = createRequire(
+    typeof __filename !== 'undefined' ? __filename : `${process.cwd()}/`,
+  );
+  const nodemailer = req('nodemailer') as ContactMailer;
+
   return {
     user,
     transporter: nodemailer.createTransport({
