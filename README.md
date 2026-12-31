@@ -97,7 +97,21 @@ npm run dev:client
 | `npm run build` | Type-check the project and build the client into `client/dist` |
 | `npm start` | Start the API process |
 
-`npm start` starts the API only; it does not serve the built client. A production deployment must serve the client separately and route `/api` requests to the API.
+`npm start` starts the API only; it does not serve the built client.
+
+### Deploying to Vercel
+
+The root `api/[...path].ts` entry deploys the Express API as a Vercel Function. Use the repository root as the project root, `npm run build` as the build command, and `client/dist` as the output directory.
+
+Add these environment variables to the Vercel project:
+
+- `DATABASE_URL` — connection string for the production PostgreSQL database
+- `JWT_SECRET` — a long, unpredictable secret
+- `APP_BASE_URL` — the deployed client URL, such as `https://your-project.vercel.app`
+- `GMAIL_SMTP_USER` and `GMAIL_APP_PASSWORD` — required for email delivery
+- `CONTACT_TO` — optional contact-form recipient override
+
+Apply `schema.sql` to the production database before using the app. Vercel does not run the local API startup routine, so the schema file includes the password-reset token table as well.
 
 ## API overview
 

@@ -19,3 +19,12 @@ CREATE TABLE IF NOT EXISTS entries (
 );
 
 CREATE INDEX IF NOT EXISTS entries_user_date_idx ON entries (user_id, date);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  token_hash  CHAR(64) PRIMARY KEY,
+  email       TEXT NOT NULL,
+  expires_at  TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS password_reset_tokens_email_idx
+  ON password_reset_tokens (lower(email));

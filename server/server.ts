@@ -444,7 +444,11 @@ async function startServer() {
   });
 }
 
-void startServer().catch((error) => {
-  console.error('Could not initialize the API database', error);
-  process.exitCode = 1;
-});
+if (process.env.VERCEL !== '1') {
+  void startServer().catch((error) => {
+    console.error('Could not initialize the API database', error);
+    process.exitCode = 1;
+  });
+}
+
+export default app;
