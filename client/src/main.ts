@@ -26,6 +26,10 @@ let activeResetToken: string | null = null;
 
 /* ---------- view switching ---------- */
 
+function setViewHash(hash: string) {
+  history.replaceState(null, '', `${location.pathname}${hash}`);
+}
+
 function showHome() {
   authPage.hidden = true;
   passwordResetPage.hidden = true;
@@ -33,7 +37,7 @@ function showHome() {
   landing.hidden = false;
   siteHeader.hidden = false;
   authMessage.textContent = '';
-  history.replaceState(null, '', '#home');
+  setViewHash('#home');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -44,7 +48,7 @@ function showAuth(mode: 'login' | 'signup' | 'forgot') {
   authPage.hidden = false;
   siteHeader.hidden = true;
   setAuthMode(mode);
-  history.replaceState(null, '', mode === 'forgot' ? '#forgot-password' : `#${mode}`);
+  setViewHash(mode === 'forgot' ? '#forgot-password' : `#${mode}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -57,7 +61,11 @@ function showPasswordReset(token: string | null) {
   activeResetToken = token;
   resetMessage.textContent = token ? '' : 'This reset link is missing or invalid.';
   resetForm.hidden = !token;
-  history.replaceState(null, '', token ? `?resetToken=${encodeURIComponent(token)}#reset-password` : '#reset-password');
+  if (token) {
+    history.replaceState(null, '', `${location.pathname}?resetToken=${encodeURIComponent(token)}#reset-password`);
+  } else {
+    setViewHash('#reset-password');
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -84,7 +92,7 @@ function showApp() {
     .catch(error => {
       saveStatus.textContent = `Could not load diary entries: ${(error as Error).message}`;
     });
-  history.replaceState(null, '', '#app');
+  setViewHash('#app');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -181,7 +189,7 @@ resetForm.addEventListener('submit', async event => {
     resetMessage.textContent = 'Your password has been changed. You can now log in.';
     activeResetToken = null;
     resetForm.hidden = true;
-    history.replaceState(null, '', '#reset-password');
+    setViewHash('#reset-password');
     document.getElementById('reset-back-login')!.hidden = false;
   } catch (error) {
     resetMessage.textContent = (error as Error).message;
